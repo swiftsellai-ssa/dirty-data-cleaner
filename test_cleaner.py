@@ -9,6 +9,7 @@ from cleaner import (
     clean_rows, 
     find_issues,
     clean_csv,
+    clean_date,
     )
 
 
@@ -79,6 +80,23 @@ class TestCleaner(unittest.TestCase):
             self.assertEqual(rows[0]["name"], "Bob Smith")
             self.assertEqual(rows[0]["email"], "bob@test.com")
             self.assertEqual(rows[0]["amount"], "50.00")
+
+    def test_clean_date(self):
+        self.assertEqual(clean_date("25/12/2026"), "2026-12-25")
+        self.assertEqual(clean_date("25 Dec 2026"), "2026-12-25")
+        self.assertEqual(clean_date(" 2026-12-25 "), "2026-12-25")
+        self.assertEqual(clean_date("not-a-date"), "")
+
+    def test_clean_rows_cleans_and_flags_dates(self):
+        messy = [
+            {"name": "Gumtree", "email": "a@b.com", "amount": "10", "date": "25 Dec 2026"},
+            {"name": "Wombat", "email": "c@d.com", "amount": "20", "date": "yesterday"},
+        ]
+        cleaned, _ = clean_rows(messy)
+        self.assertEqual(cleaned[0]["date"], "2026-12-25")
+        self.assertEqual(cleaned[0]["issues"], "")
+        self.assertEqual(cleaned[1]["date"], "")
+        self.assertIn("invalid date", cleaned[1]["issues"])
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,5 +1,8 @@
 import csv
 import sys
+from datetime import datetime
+
+DATE_FORMATS = ("%Y-%m-%d", "%d/%m/%Y", "%d %b %Y", "%d %B %Y")
 
 def clean_name(value):
     return " ".join(value.split()).title()
@@ -17,6 +20,17 @@ def clean_amount(value):
     except ValueError:
         return ""
 
+def clean_date(value):
+    text = value.strip()
+    if not text:
+        return ""
+    for fmt in DATE_FORMATS:
+        try:
+            return datetime.strptime(text, fmt).strftime("%Y-%m-%d")
+        except ValueError:
+            continue
+    return ""
+
 def find_issues(item):
     issues = []
     if not item["name"]:
@@ -32,17 +46,22 @@ def clean_rows(rows):
     seen = set()
     duplicates = 0
     for row in rows:
+        raw_date = (row.get("date") or "").strip()
         item = {
             "name": clean_name(row.get("name", "")),
             "email": clean_email(row.get("email", "")),
             "amount": clean_amount(row.get("amount", "")),
+            "date": clean_date(raw_date),
         }
-        key = (item["name"], item["email"], item["amount"])
+        key = (item["name"], item["email"], item["amount"], item["date"])
         if key in seen:
             duplicates += 1
             continue
         seen.add(key)
-        item["issues"] = "; ".join(find_issues(item))
+        issues = find_issues(item)
+        if raw_date and not item["date"]:
+            issues.append("invalid date")
+        item["issues"] = "; ".join(issues)
         cleaned.append(item)
     return cleaned, duplicates
 
@@ -53,7 +72,7 @@ def clean_csv(input_path, output_path):
         rows = list(reader)
     cleaned, duplicates = clean_rows(rows)
     with open(output_path, "w", newline="", encoding="utf-8") as f:
-        writer = csv.DictWriter(f, fieldnames=["name", "email", "amount", "issues"])
+        writer = csv.DictWriter(f, fieldnames=["name", "email", "amount", "date", "issues"])
         writer.writeheader()
         writer.writerows(cleaned)
     return len(cleaned), duplicates
