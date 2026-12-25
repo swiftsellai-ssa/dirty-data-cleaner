@@ -48,7 +48,9 @@ def clean_rows(rows):
 
 def clean_csv(input_path, output_path):
     with open(input_path, newline="", encoding="utf-8") as f:
-        rows = list(csv.DictReader(f))
+        reader = csv.DictReader(f)
+        reader.fieldnames = [h.strip().lower() for h in (reader.fieldnames or [])]
+        rows = list(reader)
     cleaned, duplicates = clean_rows(rows)
     with open(output_path, "w", newline="", encoding="utf-8") as f:
         writer = csv.DictWriter(f, fieldnames=["name", "email", "amount", "issues"])

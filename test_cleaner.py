@@ -1,5 +1,15 @@
+import csv
+import os
+import tempfile
 import unittest
-from cleaner import clean_name, clean_email, clean_amount, clean_rows, find_issues
+from cleaner import (
+    clean_name, 
+    clean_email, 
+    clean_amount, 
+    clean_rows, 
+    find_issues,
+    clean_csv,
+    )
 
 
 class TestCleaner(unittest.TestCase):
@@ -37,6 +47,38 @@ class TestCleaner(unittest.TestCase):
         messy = [{"name": "emu electrical", "email": "sales@emu.test", "amount": "N/A"}]
         cleaned, _ = clean_rows(messy)
         self.assertEqual(cleaned[0]["issues"], "missing or invalid amount")
+
+    def test_clean_csv_writes_clean_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            src = os.path.join(tmp, "in.csv")
+            dst = os.path.join(tmp, "out.csv")
+            with open(src, "w", newline="", encoding="utf-8") as f:
+                f.write('name,email,amount\n  bob smith  ,BOB@TEST.COM,"$50"\nBob Smith,bob@test.com,50.00\n')
+
+            kept, dupes = clean_csv(src, dst)
+
+            self.assertEqual(kept, 1)
+            self.assertEqual(dupes, 1)
+            with open(dst, newline="", encoding="utf-8") as f:
+                rows = list(csv.DictReader(f))
+            self.assertEqual(rows[0]["name"], "Bob Smith")
+            self.assertEqual(rows[0]["amount"], "50.00")
+            self.assertEqual(rows[0]["issues"], "") 
+
+    def test_clean_csv_handles_messy_headers(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            src = os.path.join(tmp, "in.csv")
+            dst = os.path.join(tmp, "out.csv")
+            with open(src, "w", newline="", encoding="utf-8") as f:
+                f.write("Name , Email , Amount\nbob smith,bob@test.com,50\n")
+
+            clean_csv(src, dst)
+
+            with open(dst, newline="", encoding="utf-8") as f:
+                rows = list(csv.DictReader(f))
+            self.assertEqual(rows[0]["name"], "Bob Smith")
+            self.assertEqual(rows[0]["email"], "bob@test.com")
+            self.assertEqual(rows[0]["amount"], "50.00")
 
 if __name__ == "__main__":
     unittest.main()
